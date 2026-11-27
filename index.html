@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Stickman Dismount — Ragdoll Wrecking Game</title>
+  <meta name="description" content="Charge, launch and wreck the ragdoll through 16 trap-filled stages: spikes, saws, bombs and 4 giant bosses. Free to play on pipygames.com!" />
+  <link rel="icon" href="assets/images/emblem.png" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="src/sdk/sdk-styles.css" />
+  <script src="src/sdk/sdk.config.js"></script>
+  <script src="src/sdk/gamesdk.js"></script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- ==================== HUD ==================== -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <button id="btn-pause" class="icon-btn" title="Pause">☰</button>
+      <div class="hud-chip level" id="hud-level-name">#1</div>
+      <div class="hud-spacer"></div>
+      <div class="hud-chip score-chip"><span class="hud-label" data-i18n="hud.score"></span><span id="hud-score">0</span></div>
+      <div class="hud-chip best-chip"><span class="hud-label" data-i18n="hud.best"></span><span id="hud-best">0</span></div>
+      <div class="hud-chip coin-chip"><span class="coin-ico">🪙</span><span id="hud-coins">0</span></div>
+    </div>
+    <div id="hud-progress"><div id="hud-progress-fill"></div></div>
+    <div id="boss-bar" class="hidden">
+      <span id="boss-name"></span>
+      <div class="boss-track"><div id="boss-fill"></div></div>
+    </div>
+    <div id="banner" class="hidden">
+      <div id="banner-title"></div>
+    </div>
+    <div id="popups"></div>
+    <div id="toast" class="hidden"></div>
+
+    <!-- 空中姿态（飞行时显示） -->
+    <div id="air-controls" class="hidden">
+      <button class="air-btn" data-touch="leanL">↺</button>
+      <button class="air-btn" data-touch="leanR">↻</button>
+    </div>
+
+    <!-- 底部功能坞 -->
+    <div id="dock">
+      <div class="dock-left">
+        <button class="dock-btn" data-shop="pose"><span class="dock-ico">🤸</span><span data-i18n="shop.tab.pose"></span></button>
+        <button class="dock-btn" data-shop="vehicle"><span class="dock-ico">🛒</span><span data-i18n="shop.tab.vehicle"></span></button>
+        <button class="dock-btn" data-shop="character"><span class="dock-ico">🎭</span><span data-i18n="shop.tab.character"></span></button>
+        <button class="dock-btn" data-shop="prop"><span class="dock-ico">🧰</span><span data-i18n="shop.tab.prop"></span></button>
+      </div>
+      <div class="dock-right">
+        <div class="aim-hint" data-i18n="hud.aim"></div>
+        <button id="btn-start" aria-label="START">
+          <svg viewBox="0 0 120 120">
+            <circle class="ring-bg" cx="60" cy="60" r="54" />
+            <circle id="ring-fill" class="ring-fill" cx="60" cy="60" r="54" />
+          </svg>
+          <span class="start-word" data-i18n="menu.play"></span>
+          <span class="press-hint" data-i18n="menu.press"></span>
+        </button>
+      </div>
+    </div>
+    <div id="tap-hold" class="hidden" data-i18n="hud.tapHold"></div>
+  </div>
+
+  <!-- ==================== 开屏加载 ==================== -->
+  <div id="screen-loading" class="screen">
+    <div class="load-box">
+      <img id="load-emblem" src="assets/images/emblem.png" alt="" />
+      <div class="load-kicker" data-i18n="brand.kicker"></div>
+      <div class="load-title" data-i18n="brand.title"></div>
+      <div class="load-bar"><div id="load-fill"></div></div>
+      <div class="loading-hint" data-i18n="loading.hint"></div>
+      <div class="loading-site" data-i18n="loading.site"></div>
+      <div class="loading-health" data-i18n="loading.health"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 主菜单 ==================== -->
+  <div id="screen-menu" class="screen hidden">
+    <div class="menu-panel">
+      <div class="brand-kicker" data-i18n="brand.kicker"></div>
+      <h1 class="brand-title" data-i18n="brand.title"></h1>
+      <div class="brand-tagline" data-i18n="brand.tagline"></div>
+      <button id="btn-play" class="btn btn-primary big">
+        <span class="btn-main" data-i18n="menu.play"></span>
+        <span class="btn-sub"></span>
+        <span class="press-hint press-badge" data-i18n="menu.press"></span>
+      </button>
+      <div class="menu-row">
+        <button id="btn-levels" class="btn" data-i18n="menu.map"></button>
+        <button id="btn-shop" class="btn" data-i18n="menu.shop"></button>
+        <button id="btn-sound" class="btn"><span class="icon">🔊</span><span data-i18n="menu.sound"></span></button>
+      </div>
+      <div class="menu-stats">
+        <div class="stat"><span class="stat-label" data-i18n="menu.best"></span><span id="stat-best">0</span></div>
+        <div class="stat"><span class="stat-label" data-i18n="menu.coins"></span><span id="stat-coins">0</span></div>
+        <div class="stat"><span class="stat-label" data-i18n="menu.cleared"></span><span id="stat-cleared">0/16</span></div>
+      </div>
+      <div class="menu-hint" data-i18n="menu.hint"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 关卡地图 ==================== -->
+  <div id="screen-levels" class="screen hidden">
+    <div class="panel">
+      <div class="panel-head">
+        <h2 data-i18n="levels.title"></h2>
+        <p class="panel-sub" data-i18n="levels.subtitle"></p>
+      </div>
+      <div id="levels-grid"></div>
+      <button id="btn-levels-back" class="btn back" data-i18n="result.map"></button>
+    </div>
+  </div>
+
+  <!-- ==================== 升级实验室（姿势/载具/皮肤/装备） ==================== -->
+  <div id="screen-shop" class="screen hidden">
+    <div class="panel">
+      <div class="panel-head">
+        <h2 data-i18n="shop.title"></h2>
+        <p class="panel-sub" data-i18n="shop.subtitle"></p>
+        <div class="garage-balance"><span data-i18n="shop.balance"></span><span id="shop-balance">0</span></div>
+      </div>
+      <div id="shop-tabs">
+        <button class="shop-tab" data-tab="pose" data-i18n="shop.tab.pose"></button>
+        <button class="shop-tab" data-tab="vehicle" data-i18n="shop.tab.vehicle"></button>
+        <button class="shop-tab" data-tab="character" data-i18n="shop.tab.character"></button>
+        <button class="shop-tab" data-tab="prop" data-i18n="shop.tab.prop"></button>
+      </div>
+      <div id="shop-grid"></div>
+      <button id="btn-shop-back" class="btn back" data-i18n="result.map"></button>
+    </div>
+  </div>
+
+  <!-- ==================== 暂停 ==================== -->
+  <div id="screen-pause" class="screen trans hidden">
+    <div class="panel small">
+      <h2 data-i18n="pause.title"></h2>
+      <div class="menu-row center">
+        <button id="btn-resume" class="btn btn-primary" data-i18n="pause.resume"></button>
+        <button id="btn-pause-restart" class="btn" data-i18n="pause.restart"></button>
+        <button id="btn-pause-map" class="btn" data-i18n="pause.map"></button>
+        <button id="btn-pause-sound" class="btn"><span class="icon">🔊</span><span data-i18n="pause.sound"></span></button>
+      </div>
+      <div class="controls-box">
+        <div class="controls-title" data-i18n="pause.controls.title"></div>
+        <div data-i18n="pause.controls.1"></div>
+        <div data-i18n="pause.controls.2"></div>
+        <div data-i18n="pause.controls.3"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 结算 ==================== -->
+  <div id="screen-result" class="screen trans hidden">
+    <div class="panel small">
+      <h2 id="result-title" class="result-title win"></h2>
+      <div id="result-stars" class="result-stars"></div>
+      <div id="result-newbest" class="newbest hidden" data-i18n="result.newBest"></div>
+      <div class="result-grid">
+        <div class="r-cell"><span class="r-label" data-i18n="result.score"></span><span id="result-score">0</span></div>
+        <div class="r-cell"><span class="r-label" data-i18n="result.best"></span><span id="result-best">0</span></div>
+        <div class="r-cell coins"><span class="r-label" data-i18n="result.coins"></span><span id="result-coins">+0</span></div>
+      </div>
+      <button id="btn-double" class="btn btn-primary slim hidden">🪙 ×2</button>
+      <div class="share-box">
+        <div class="share-title" data-i18n="share.title"></div>
+        <div class="share-sub" data-i18n="share.subtitle"></div>
+        <label class="share-label" data-i18n="share.nameLabel"></label>
+        <input id="share-name" type="text" maxlength="24" data-i18n-placeholder="share.namePlaceholder" />
+        <div class="share-row">
+          <button class="share-btn fb" data-share="fb" title="Facebook">f</button>
+          <button class="share-btn rd" data-share="rd" title="Reddit">r/</button>
+          <button class="share-btn ig" data-share="ig" title="Instagram">◉</button>
+          <button class="share-btn yt" data-share="yt" title="YouTube">▶</button>
+          <button class="share-btn tt" data-share="tt" title="TikTok">♪</button>
+        </div>
+        <button id="btn-copy-link" class="btn slim" data-i18n="share.link"></button>
+      </div>
+      <div class="menu-row center">
+        <button id="btn-result-next" class="btn btn-primary" data-i18n="result.next"></button>
+        <button id="btn-result-retry" class="btn" data-i18n="result.retry"></button>
+        <button id="btn-result-map" class="btn" data-i18n="result.map"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 域名锁 ==================== -->
+  <div id="screen-lock" class="screen hidden">
+    <div class="lock-box">
+      <div class="lock-icon">🔒</div>
+      <div class="lock-title" data-i18n="domain.locked"></div>
+      <div class="lock-site">pipygames.com</div>
+      <div class="lock-count"><span id="lock-count">3</span>s</div>
+    </div>
+  </div>
+
+  <!-- ==================== 广告遮罩 ==================== -->
+  <div id="ad-overlay" class="hidden">
+    <div class="ad-box">
+      <div id="ad-text" data-i18n="ads.playing"></div>
+      <div id="ad-sub"></div>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
